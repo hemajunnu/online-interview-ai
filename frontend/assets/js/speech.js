@@ -18,24 +18,17 @@
         return;
     }
 
-    // Hide manual recording controls.
     if (startBtn) startBtn.hidden = true;
     if (stopBtn) stopBtn.hidden = true;
 
     const params = new URLSearchParams(window.location.search);
     const role = params.get("role") || "interviewer";
+    const otherRole = role === "interviewer" ? "candidate" : "interviewer";
 
-    const otherRole =
-        role === "interviewer" ? "candidate" : "interviewer";
-
-    // Render deployed backend URL.
     const backendURL = "https://online-interview-ai.onrender.com";
-
-    // Automatic language detection.
     const LANGUAGE = "auto";
-
-    // Audio chunk duration: 8 seconds.
     const CHUNK_DURATION = 8000;
+    const TRANSCRIPTION_TIMEOUT = 300000;
 
     let isRunning = false;
     let streams = {};
@@ -48,10 +41,8 @@
         if (!text || !text.trim()) return;
 
         if (
-            transcriptText.textContent.trim() ===
-            "Transcript will appear here." ||
-            transcriptText.textContent.trim() ===
-            "Waiting for interview audio..."
+            transcriptText.textContent.trim() === "Transcript will appear here." ||
+            transcriptText.textContent.trim() === "Waiting for interview audio..."
         ) {
             transcriptText.textContent = "";
         }
@@ -97,17 +88,17 @@
 
         const timeout = setTimeout(function () {
             controller.abort();
-        }, 120000);
+        }, TRANSCRIPTION_TIMEOUT);
 
         try {
-            const response = await fetch(
-                `${backendURL}/transcribe`,
-                {
-                    method: "POST",
-                    body: formData,
-                    signal: controller.signal
-                }
-            );
+            statusText.textContent =
+                "Processing " + speaker + " audio... Please wait.";
+
+            const response = await fetch(`${backendURL}/transcribe`, {
+                method: "POST",
+                body: formData,
+                signal: controller.signal
+            });
 
             const result = await response.json();
 
@@ -134,11 +125,19 @@
                 result.language
             );
 
+            statusText.textContent =
+                "Automatic transcription active. Transcription received.";
+
         } catch (error) {
             console.error(speaker, "transcription error:", error);
 
-            statusText.textContent =
-                "Transcription error: " + error.message;
+            if (error.name === "AbortError") {
+                statusText.textContent =
+                    "Transcription timeout: Backend took more than 5 minutes.";
+            } else {
+                statusText.textContent =
+                    "Transcription error: " + error.message;
+            }
 
         } finally {
             clearTimeout(timeout);
@@ -184,12 +183,11 @@
         }
 
         const audioStream = new MediaStream(audioTracks);
+
         const options = {};
 
         if (
-            MediaRecorder.isTypeSupported(
-                "audio/webm;codecs=opus"
-            )
+            MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ) {
             options.mimeType = "audio/webm;codecs=opus";
         }
@@ -200,6 +198,8 @@
             recorder = new MediaRecorder(audioStream, options);
         } catch (error) {
             console.error("MediaRecorder error:", error);
+            statusText.textContent =
+                "Recording error: " + error.message;
             return;
         }
 
@@ -326,17 +326,20 @@
 
         clearInterval(window.__speechStreamTimer);
 
-        Object.values(timers).forEach(function (timer) {
+        Object.values(timers).forEach(timer => {
             clearTimeout(timer);
         });
 
-        Object.values(recorders).forEach(function (recorder) {
-            if (recorder && recorder.state === "recording") {
+        Object.values(recorders).forEach(recorder => {
+            if (
+                recorder &&
+                recorder.state === "recording"
+            ) {
                 recorder.stop();
             }
         });
 
-        Object.keys(streams).forEach(function (key) {
+        Object.keys(streams).forEach(key => {
             streams[key] = null;
         });
 
@@ -346,7 +349,6 @@
         console.log("Automatic transcription stopped.");
     }
 
-    // Start automatically after camera and microphone are ready.
     statusText.textContent =
         "Waiting for camera and microphone permission...";
 
@@ -357,7 +359,6 @@
         }
     }, 500);
 
-    // Stop when page is closed or refreshed.
     window.addEventListener("beforeunload", function () {
         clearInterval(streamCheckTimer);
         stopLiveTranscription();
