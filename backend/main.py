@@ -1,9 +1,18 @@
+
 import os
 import tempfile
 import asyncio
 import logging
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, HTTPException
+from fastapi import (
+    FastAPI,
+    WebSocket,
+    WebSocketDisconnect,
+    UploadFile,
+    File,
+    Form,
+    HTTPException
+)
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from faster_whisper import WhisperModel
@@ -62,13 +71,15 @@ def load_whisper_model():
 def process_audio_file(file_path, language):
     model = load_whisper_model()
 
-    selected_language = None if language == "auto" else language
+    selected_language = (
+        None if language == "auto" else language
+    )
 
     segments, info = model.transcribe(
         file_path,
         language=selected_language,
         beam_size=1,
-        vad_filter=True,
+        vad_filter=False,
         condition_on_previous_text=False
     )
 
@@ -82,10 +93,17 @@ def process_audio_file(file_path, language):
 
     transcript = " ".join(transcript_parts)
 
+    logger.info(
+        "Transcription completed. Language: %s, Transcript length: %s",
+        info.language,
+        len(transcript)
+    )
+
     return {
         "language": info.language,
         "language_probability": round(
-            info.language_probability, 4
+            info.language_probability,
+            4
         ),
         "transcript": transcript
     }
@@ -115,16 +133,7 @@ async def health():
 # INTERVIEW ROOM MANAGEMENT
 # ==========================================
 
-# Room structure:
-# rooms = {
-#     "room123": {
-#         "interviewer": websocket,
-#         "candidate": websocket
-#     }
-# }
-
 rooms = {}
-
 rooms_lock = asyncio.Lock()
 
 
@@ -135,7 +144,11 @@ async def websocket_endpoint(
 ):
     requested_role = websocket.query_params.get("role")
 
-    if requested_role not in (None, "interviewer", "candidate"):
+    if requested_role not in (
+        None,
+        "interviewer",
+        "candidate"
+    ):
         await websocket.close(code=1008)
         return
 
@@ -145,7 +158,6 @@ async def websocket_endpoint(
     other_role = None
     other_socket = None
 
-    # Assign a role and add the participant.
     async with rooms_lock:
 
         if room_id not in rooms:
@@ -215,19 +227,16 @@ async def websocket_endpoint(
 
         else:
 
-            # Notify the first participant.
             await other_socket.send_json({
                 "type": "user_joined",
                 "role": assigned_role
             })
 
-            # Notify the second participant.
             await websocket.send_json({
                 "type": "room_ready",
                 "role": other_role
             })
 
-        # Forward WebRTC signaling messages.
         while True:
 
             message = await websocket.receive_text()
