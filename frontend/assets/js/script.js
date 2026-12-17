@@ -20,6 +20,26 @@ function saveInterviews(interviews) {
     localStorage.setItem("interviews", JSON.stringify(interviews));
 }
 
+// Generate live interview URL
+function getLiveInterviewURL(interviewId, role) {
+    return (
+        window.location.origin +
+        "/live-interview.html?room=" +
+        encodeURIComponent(interviewId) +
+        "&role=" +
+        encodeURIComponent(role)
+    );
+}
+
+// Generate candidate join URL
+function getCandidateJoinURL(interviewId) {
+    return (
+        window.location.origin +
+        "/candidate-join.html?interviewId=" +
+        encodeURIComponent(interviewId)
+    );
+}
+
 
 // 1. INTERVIEWER LOGIN
 
@@ -201,7 +221,8 @@ if (interviewList) {
             heading.textContent = name;
 
             const email = document.createElement("p");
-            email.textContent = interview.candidateEmail || "No email provided";
+            email.textContent =
+                interview.candidateEmail || "No email provided";
 
             identity.appendChild(heading);
             identity.appendChild(email);
@@ -279,11 +300,92 @@ if (interviewList) {
 
             cardFooter.appendChild(idText);
 
+            // Candidate link and interviewer join buttons
+            const actionContainer = document.createElement("div");
+            actionContainer.className = "interview-card-actions";
+
+            actionContainer.style.display = "flex";
+            actionContainer.style.flexWrap = "wrap";
+            actionContainer.style.gap = "10px";
+            actionContainer.style.marginTop = "15px";
+
+            const candidateLink = getCandidateJoinURL(interview.id);
+            const interviewerLink =
+                getLiveInterviewURL(interview.id, "interviewer");
+
+            // Copy candidate link button
+            const copyButton = document.createElement("button");
+            copyButton.type = "button";
+            copyButton.textContent = "Copy Candidate Link";
+            copyButton.className = "copy-candidate-link";
+
+            copyButton.addEventListener("click", async function() {
+                try {
+                    await navigator.clipboard.writeText(candidateLink);
+
+                    copyButton.textContent = "Link Copied!";
+                    alert("Candidate join link copied successfully!");
+
+                    setTimeout(function() {
+                        copyButton.textContent = "Copy Candidate Link";
+                    }, 2000);
+
+                } catch (error) {
+                    console.error("Clipboard error:", error);
+
+                    // Fallback for browsers where clipboard API is unavailable
+                    const temporaryInput =
+                        document.createElement("textarea");
+
+                    temporaryInput.value = candidateLink;
+                    temporaryInput.style.position = "fixed";
+                    temporaryInput.style.opacity = "0";
+
+                    document.body.appendChild(temporaryInput);
+                    temporaryInput.select();
+
+                    const copied =
+                        document.execCommand("copy");
+
+                    document.body.removeChild(temporaryInput);
+
+                    if (copied) {
+                        copyButton.textContent = "Link Copied!";
+                        alert("Candidate join link copied successfully!");
+                    } else {
+                        prompt("Copy this candidate join link:", candidateLink);
+                    }
+                }
+            });
+
+            // Open candidate link button
+            const openCandidateButton = document.createElement("button");
+            openCandidateButton.type = "button";
+            openCandidateButton.textContent = "Open Candidate Link";
+
+            openCandidateButton.addEventListener("click", function() {
+                window.open(candidateLink, "_blank", "noopener");
+            });
+
+            // Interviewer join button
+            const interviewerButton = document.createElement("button");
+            interviewerButton.type = "button";
+            interviewerButton.textContent = "Join Interview";
+
+            interviewerButton.addEventListener("click", function() {
+                window.location.href = interviewerLink;
+            });
+
+            actionContainer.appendChild(copyButton);
+            actionContainer.appendChild(openCandidateButton);
+            actionContainer.appendChild(interviewerButton);
+
             // Assemble card
             card.appendChild(cardHeader);
             card.appendChild(divider);
             card.appendChild(details);
             card.appendChild(cardFooter);
+            card.appendChild(actionContainer);
 
             interviewList.appendChild(card);
 
@@ -292,26 +394,40 @@ if (interviewList) {
 }
 
 
-// 5. CANDIDATE JOIN AND CAMERA FUNCTIONALITY
+// 5. CANDIDATE JOIN PAGE
 
 const candidateJoinForm =
     document.getElementById("candidateJoinForm");
 
 if (candidateJoinForm) {
 
-    candidateJoinForm.addEventListener("submit", async function(event) {
+    const params = new URLSearchParams(window.location.search);
+    const interviewIdFromURL = params.get("interviewId");
+
+    const interviewIdInput =
+        document.getElementById("interviewId");
+
+    // Automatically fill Interview ID from candidate link
+    if (interviewIdInput && interviewIdFromURL) {
+        interviewIdInput.value = interviewIdFromURL;
+        interviewIdInput.readOnly = true;
+    }
+
+    candidateJoinForm.addEventListener("submit", function(event) {
 
         event.preventDefault();
 
-        const name = document.getElementById("joinName").value.trim();
-        const email = document.getElementById("joinEmail").value.trim();
-        const interviewId = document.getElementById("interviewId").value.trim();
+        const name =
+            document.getElementById("joinName").value.trim();
 
-        const consent = document.getElementById("candidateConsent").checked;
+        const email =
+            document.getElementById("joinEmail").value.trim();
 
-        const cameraSection = document.getElementById("cameraSection");
-        const cameraMessage = document.getElementById("cameraMessage");
-        const video = document.getElementById("localVideo");
+        const interviewId =
+            document.getElementById("interviewId").value.trim();
+
+        const consent =
+            document.getElementById("candidateConsent").checked;
 
         if (!name || !email || !interviewId) {
             alert("Please enter all candidate details.");
@@ -323,45 +439,20 @@ if (candidateJoinForm) {
             return;
         }
 
-        cameraSection.style.display = "block";
-
-        cameraMessage.textContent =
-            "Requesting camera and microphone permission...";
-
+        // Save candidate information for this browser session
         try {
-
-            if (
-                !navigator.mediaDevices ||
-                !navigator.mediaDevices.getUserMedia
-            ) {
-                throw new Error(
-                    "Camera access is not supported. Open the page using localhost."
-                );
-            }
-
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: true,
-                audio: true
-            });
-
-            video.srcObject = stream;
-
-            await video.play();
-
-            cameraMessage.textContent =
-                "Camera and microphone enabled successfully!";
-
-            console.log("Candidate:", name);
-            console.log("Email:", email);
-            console.log("Interview ID:", interviewId);
-
+            sessionStorage.setItem("candidateName", name);
+            sessionStorage.setItem("candidateEmail", email);
+            sessionStorage.setItem("candidateInterviewId", interviewId);
         } catch (error) {
-
-            console.error("Camera Error:", error);
-
-            cameraMessage.textContent =
-                "Camera access failed: " + error.message;
+            console.error("Could not save candidate session:", error);
         }
+
+        // Move candidate into the same interview room
+        const candidateLiveURL =
+            getLiveInterviewURL(interviewId, "candidate");
+
+        window.location.href = candidateLiveURL;
     });
 }
 
