@@ -18,7 +18,7 @@
         return;
     }
 
-    // Hide manual recording controls on both tabs.
+    // Hide manual recording controls.
     if (startBtn) startBtn.hidden = true;
     if (stopBtn) stopBtn.hidden = true;
 
@@ -28,13 +28,13 @@
     const otherRole =
         role === "interviewer" ? "candidate" : "interviewer";
 
-    const backendURL =
-        `${window.location.protocol}//${window.location.hostname}:8000`;
+    // Render deployed backend URL.
+    const backendURL = "https://online-interview-ai.onrender.com";
 
-    // Automatic language detection only.
+    // Automatic language detection.
     const LANGUAGE = "auto";
 
-    // Longer chunks give Whisper more audio context.
+    // Audio chunk duration: 8 seconds.
     const CHUNK_DURATION = 8000;
 
     let isRunning = false;
@@ -47,7 +47,12 @@
     function displayTranscript(speaker, text, language, probability) {
         if (!text || !text.trim()) return;
 
-        if (transcriptText.textContent.trim() === "Transcript will appear here.") {
+        if (
+            transcriptText.textContent.trim() ===
+            "Transcript will appear here." ||
+            transcriptText.textContent.trim() ===
+            "Waiting for interview audio..."
+        ) {
             transcriptText.textContent = "";
         }
 
@@ -65,12 +70,12 @@
         transcript.textContent = text.trim();
 
         const languageLabel = document.createElement("small");
+
         const confidence = typeof probability === "number"
             ? `, ${(probability * 100).toFixed(1)}%`
             : "";
 
-        languageLabel.textContent =
-            ` (${language}${confidence})`;
+        languageLabel.textContent = ` (${language}${confidence})`;
         languageLabel.style.color = "#777";
 
         line.appendChild(speakerLabel);
@@ -90,7 +95,7 @@
 
         const controller = new AbortController();
 
-        const timeout = setTimeout(() => {
+        const timeout = setTimeout(function () {
             controller.abort();
         }, 120000);
 
@@ -146,7 +151,10 @@
         processing[key] = true;
 
         try {
-            while (uploadQueues[key] && uploadQueues[key].length > 0) {
+            while (
+                uploadQueues[key] &&
+                uploadQueues[key].length > 0
+            ) {
                 const item = uploadQueues[key].shift();
 
                 await uploadChunk(item.blob, item.speaker);
@@ -154,7 +162,10 @@
         } finally {
             processing[key] = false;
 
-            if (uploadQueues[key] && uploadQueues[key].length > 0) {
+            if (
+                uploadQueues[key] &&
+                uploadQueues[key].length > 0
+            ) {
                 processQueue(key);
             }
         }
@@ -163,7 +174,8 @@
     function recordChunk(key) {
         if (!isRunning || !streams[key]) return;
 
-        const audioTracks = streams[key].getAudioTracks()
+        const audioTracks = streams[key]
+            .getAudioTracks()
             .filter(track => track.readyState === "live");
 
         if (!audioTracks.length) {
@@ -172,10 +184,13 @@
         }
 
         const audioStream = new MediaStream(audioTracks);
-
         const options = {};
 
-        if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+        if (
+            MediaRecorder.isTypeSupported(
+                "audio/webm;codecs=opus"
+            )
+        ) {
             options.mimeType = "audio/webm;codecs=opus";
         }
 
@@ -236,7 +251,6 @@
             return;
         }
 
-        // Stop previous recorder if stream changed.
         if (
             recorders[speaker] &&
             recorders[speaker].state === "recording"
@@ -254,7 +268,10 @@
             processing[speaker] = false;
         }
 
-        console.log("Starting automatic audio capture:", speaker);
+        console.log(
+            "Starting automatic audio capture:",
+            speaker
+        );
 
         recordChunk(speaker);
     }
@@ -289,7 +306,7 @@
         uploadQueues[otherRole] = [];
 
         statusText.textContent =
-            "Automatic speech transcription is active. Waiting for participants...";
+            "Automatic transcription active. Waiting for participants...";
 
         transcriptText.textContent =
             "Waiting for interview audio...";
@@ -309,15 +326,17 @@
 
         clearInterval(window.__speechStreamTimer);
 
-        Object.values(timers).forEach(timer => clearTimeout(timer));
+        Object.values(timers).forEach(function (timer) {
+            clearTimeout(timer);
+        });
 
-        Object.values(recorders).forEach(recorder => {
+        Object.values(recorders).forEach(function (recorder) {
             if (recorder && recorder.state === "recording") {
                 recorder.stop();
             }
         });
 
-        Object.keys(streams).forEach(key => {
+        Object.keys(streams).forEach(function (key) {
             streams[key] = null;
         });
 
@@ -327,7 +346,7 @@
         console.log("Automatic transcription stopped.");
     }
 
-    // Start automatically when local camera/microphone is ready.
+    // Start automatically after camera and microphone are ready.
     statusText.textContent =
         "Waiting for camera and microphone permission...";
 
@@ -338,7 +357,7 @@
         }
     }, 500);
 
-    // Stop when this page is closed or refreshed.
+    // Stop when page is closed or refreshed.
     window.addEventListener("beforeunload", function () {
         clearInterval(streamCheckTimer);
         stopLiveTranscription();
