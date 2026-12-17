@@ -1,9 +1,4 @@
 
-// ========================================
-// INTERVIEWAI - WEBRTC VIDEO CALL
-// Automatic interview lifecycle events
-// ========================================
-
 (function () {
     const localVideo = document.getElementById("localVideo");
     const remoteVideo = document.getElementById("remoteVideo");
@@ -22,10 +17,6 @@
         return;
     }
 
-    // ========================================
-    // VARIABLES
-    // ========================================
-
     let localStream = null;
     let peerConnection = null;
     let socket = null;
@@ -37,16 +28,14 @@
     let interviewConnected = false;
 
     const params = new URLSearchParams(window.location.search);
-
     const roomId = params.get("room") || "interview-demo";
     const participantRole = params.get("role") || "interviewer";
 
-    const backendHost = window.location.hostname;
-    const wsProtocol =
-        window.location.protocol === "https:" ? "wss:" : "ws:";
+    // Render deployed backend WebSocket URL.
+    const BACKEND_WS_URL = "wss://online-interview-ai.onrender.com";
 
     const signalingURL =
-        `${wsProtocol}//${backendHost}:8000/ws/${encodeURIComponent(roomId)}?role=${encodeURIComponent(participantRole)}`;
+        `${BACKEND_WS_URL}/ws/${encodeURIComponent(roomId)}?role=${encodeURIComponent(participantRole)}`;
 
     const rtcConfiguration = {
         iceServers: [
@@ -56,7 +45,6 @@
         ]
     };
 
-    // Send lifecycle events to other JavaScript modules.
     function emitInterviewEvent(eventName, details = {}) {
         window.dispatchEvent(
             new CustomEvent(eventName, {
@@ -70,10 +58,6 @@
 
         console.log("Interview event:", eventName, details);
     }
-
-    // ========================================
-    // 1. START INTERVIEW
-    // ========================================
 
     async function startInterview() {
         if (!["interviewer", "candidate"].includes(participantRole)) {
@@ -115,7 +99,6 @@
                 console.log("Local video autoplay:", error);
             }
 
-            // Notify monitoring modules that local media is ready.
             emitInterviewEvent("interview:started", {
                 localStream: localStream
             });
@@ -137,10 +120,6 @@
                 "Camera access failed: " + error.message;
         }
     }
-
-    // ========================================
-    // 2. CONNECT WEBSOCKET
-    // ========================================
 
     function connectSignaling() {
         if (callEnded) return;
@@ -258,7 +237,7 @@
         socket.onerror = function (error) {
             console.error("WebSocket error:", error);
             callMessage.textContent =
-                "Cannot connect to backend. Check server and port 8000.";
+                "Cannot connect to Render backend. Check backend deployment.";
         };
 
         socket.onclose = function (event) {
@@ -277,10 +256,6 @@
         };
     }
 
-    // ========================================
-    // 3. SEND SIGNALING MESSAGE
-    // ========================================
-
     function sendSignal(data) {
         if (socket && socket.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify(data));
@@ -291,10 +266,6 @@
             );
         }
     }
-
-    // ========================================
-    // 4. CREATE PEER CONNECTION
-    // ========================================
 
     function createPeerConnection() {
         if (peerConnection) {
@@ -392,15 +363,8 @@
         return peerConnection;
     }
 
-    // ========================================
-    // 5. CREATE OFFER
-    // ========================================
-
     async function createOffer() {
-        if (offerSent) {
-            console.log("Offer already sent.");
-            return;
-        }
+        if (offerSent) return;
 
         const pc = createPeerConnection();
 
@@ -418,19 +382,12 @@
             callMessage.textContent =
                 "Call offer sent. Waiting for candidate response...";
 
-            console.log("Offer successfully created.");
-
         } catch (error) {
             console.error("Create offer error:", error);
-
             callMessage.textContent =
                 "Could not create call offer: " + error.message;
         }
     }
-
-    // ========================================
-    // 6. RECEIVE OFFER
-    // ========================================
 
     async function receiveOffer(offer) {
         const pc = createPeerConnection();
@@ -455,25 +412,15 @@
             callMessage.textContent =
                 "Call answer sent. Connecting video...";
 
-            console.log("Answer successfully created.");
-
         } catch (error) {
             console.error("Receive offer error:", error);
-
             callMessage.textContent =
                 "Could not answer call: " + error.message;
         }
     }
 
-    // ========================================
-    // 7. RECEIVE ANSWER
-    // ========================================
-
     async function receiveAnswer(answer) {
-        if (!peerConnection) {
-            console.error("Peer connection does not exist.");
-            return;
-        }
+        if (!peerConnection) return;
 
         try {
             await peerConnection.setRemoteDescription(
@@ -484,24 +431,16 @@
 
             await flushPendingCandidates(peerConnection);
 
-            console.log("Remote answer successfully applied.");
-
         } catch (error) {
             console.error("Receive answer error:", error);
-
             callMessage.textContent =
                 "Could not process call answer: " + error.message;
         }
     }
 
-    // ========================================
-    // 8. RECEIVE ICE CANDIDATES
-    // ========================================
-
     async function receiveCandidate(candidate) {
         if (!peerConnection || !remoteDescriptionReady) {
             pendingCandidates.push(candidate);
-            console.log("ICE candidate stored temporarily.");
             return;
         }
 
@@ -509,17 +448,10 @@
             await peerConnection.addIceCandidate(
                 new RTCIceCandidate(candidate)
             );
-
-            console.log("ICE candidate added.");
-
         } catch (error) {
             console.error("ICE candidate error:", error);
         }
     }
-
-    // ========================================
-    // 9. PROCESS PENDING ICE CANDIDATES
-    // ========================================
 
     async function flushPendingCandidates(pc) {
         for (const candidate of pendingCandidates) {
@@ -528,19 +460,12 @@
                     new RTCIceCandidate(candidate)
                 );
             } catch (error) {
-                console.error(
-                    "Pending ICE candidate error:",
-                    error
-                );
+                console.error("Pending ICE candidate error:", error);
             }
         }
 
         pendingCandidates = [];
     }
-
-    // ========================================
-    // 10. CAMERA ON / OFF
-    // ========================================
 
     cameraBtn.addEventListener("click", function () {
         if (!localStream) return;
@@ -564,10 +489,6 @@
         }
     });
 
-    // ========================================
-    // 11. MICROPHONE MUTE / UNMUTE
-    // ========================================
-
     micBtn.addEventListener("click", function () {
         if (!localStream) return;
 
@@ -584,16 +505,11 @@
             : "Unmute Microphone";
     });
 
-    // ========================================
-    // 12. END INTERVIEW
-    // ========================================
-
     function endInterview() {
         if (callEnded) return;
 
         callEnded = true;
 
-        // Notify transcription and analysis modules first.
         emitInterviewEvent("interview:ended");
 
         if (localStream) {
@@ -637,10 +553,6 @@
     }
 
     endCallBtn.addEventListener("click", endInterview);
-
-    // ========================================
-    // 13. START APPLICATION
-    // ========================================
 
     startInterview();
 
