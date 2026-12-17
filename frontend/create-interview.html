@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Create Interview - InterviewAI</title>
+
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+
+    <header>
+        <h2>InterviewAI</h2>
+
+        <nav>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="index.html">Home</a>
+        </nav>
+    </header>
+
+    <main class="create-interview">
+
+        <h1>Create New Interview</h1>
+
+        <p>Enter the candidate and interview details.</p>
+
+        <form id="interviewForm">
+
+            <label>Candidate Name</label>
+            <input
+                type="text"
+                id="candidateName"
+                placeholder="Enter candidate name"
+                required
+            >
+
+            <label>Candidate Email</label>
+            <input
+                type="email"
+                id="candidateEmail"
+                placeholder="Enter candidate email"
+                required
+            >
+
+            <label>Interview Date</label>
+            <input
+                type="date"
+                id="interviewDate"
+                required
+            >
+
+            <label>Interview Time</label>
+            <input
+                type="time"
+                id="interviewTime"
+                required
+            >
+
+            <label>Interview Role</label>
+            <input
+                type="text"
+                id="interviewRole"
+                placeholder="Example: Software Developer"
+                required
+            >
+
+            <label>Interview Questions</label>
+            <textarea
+                id="questions"
+                placeholder="Enter interview questions"
+                rows="4"
+                required
+            ></textarea>
+
+            <button type="submit">Create Interview</button>
+
+        </form>
+
+        <p id="formMessage"></p>
+
+    </main>
+
+    <script src="assets/js/script.js"></script>
+
+</body>
+</html>

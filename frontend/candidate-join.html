@@ -1,0 +1,112 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Candidate Join - InterviewAI</title>
+
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+
+    <header>
+        <h2>InterviewAI</h2>
+
+        <nav>
+            <a href="index.html">Home</a>
+        </nav>
+    </header>
+
+    <main class="candidate-container">
+
+        <h1>Join Your Interview</h1>
+
+        <p>Please enter your details before joining the interview.</p>
+
+        <form id="candidateJoinForm">
+
+            <label>Candidate Name</label>
+            <input
+                type="text"
+                id="joinName"
+                placeholder="Enter your full name"
+                required
+            >
+
+            <label>Email Address</label>
+            <input
+                type="email"
+                id="joinEmail"
+                placeholder="Enter your email"
+                required
+            >
+
+            <label>Interview ID</label>
+            <input
+                type="text"
+                id="interviewId"
+                placeholder="Enter interview ID"
+                required
+            >
+
+            <div class="consent-box">
+
+                <h3>Consent and Privacy Notice</h3>
+
+                <p>
+                    This prototype may access your camera and
+                    microphone for the interview experience.
+                    Selected audio, video and speech features
+                    may be analyzed for research purposes.
+                </p>
+
+                <label class="consent-label">
+                    <input
+                        type="checkbox"
+                        id="candidateConsent"
+                        required
+                    >
+
+                    I have read and agree to the interview
+                    consent notice.
+                </label>
+
+            </div>
+
+            <button type="submit">
+                Enable Camera and Microphone
+            </button>
+
+        </form>
+
+        <div id="cameraSection" style="display:none;">
+
+            <h2>Camera Preview</h2>
+
+            <video
+                id="localVideo"
+                autoplay
+                muted
+                playsinline
+                width="100%"
+            ></video>
+
+            <p id="cameraMessage"></p>
+
+        </div>
+
+    </main>
+
+    <footer>
+        <p>InterviewAI - AI Powered Interview Platform</p>
+    </footer>
+
+    <script src="assets/js/script.js"></script>
+
+</body>
+
+</html>

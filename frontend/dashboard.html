@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard | InterviewAI</title>
+
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body class="ai-dashboard">
+
+    <div class="dashboard-layout">
+
+        <!-- SIDEBAR -->
+        <aside class="dashboard-sidebar">
+
+            <a href="index.html" class="brand-logo">
+                <span class="brand-icon">✦</span>
+                <span>InterviewAI</span>
+            </a>
+
+            <div class="sidebar-label">MAIN MENU</div>
+
+            <nav class="sidebar-navigation">
+
+                <a href="dashboard.html" class="sidebar-link active">
+                    <span>▦</span>
+                    Dashboard
+                </a>
+
+                <a href="#interviewList" class="sidebar-link">
+                    <span>▤</span>
+                    My Interviews
+                </a>
+
+                <a href="create-interview.html" class="sidebar-link">
+                    <span>＋</span>
+                    Create Interview
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <div class="sidebar-help">
+                    <div class="help-icon">✧</div>
+                    <h3>AI Interview Assistant</h3>
+                    <p>Manage your interview sessions with intelligent analysis tools.</p>
+                </div>
+
+                <a href="index.html" class="sidebar-link">
+                    <span>⌂</span>
+                    Home
+                </a>
+
+                <a href="login.html" class="sidebar-link logout-link">
+                    <span>↪</span>
+                    Logout
+                </a>
+
+            </div>
+
+            <div class="sidebar-footer">
+                <span class="online-dot"></span>
+                Prototype Version
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="dashboard-main">
+
+            <!-- TOP BAR -->
+            <div class="dashboard-topbar">
+
+                <div>
+                    <span class="topbar-subtitle">WORKSPACE</span>
+                    <h2>Interviewer Dashboard</h2>
+                </div>
+
+                <div class="profile-area">
+                    <div class="profile-avatar">I</div>
+                    <div>
+                        <strong>Interviewer</strong>
+                        <small>Workspace</small>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- WELCOME BANNER -->
+            <section class="welcome-banner">
+
+                <div class="welcome-content">
+
+                    <span class="welcome-tag">
+                        ✦ INTELLIGENT INTERVIEW PLATFORM
+                    </span>
+
+                    <h1>Welcome to InterviewAI</h1>
+
+                    <p>
+                        Manage your interviews, connect with candidates,
+                        and explore explainable AI-powered interview insights
+                        from one workspace.
+                    </p>
+
+                    <a href="create-interview.html" class="welcome-button">
+                        + Create New Interview
+                    </a>
+
+                </div>
+
+                <div class="welcome-decoration">
+                    <div class="decoration-circle circle-one"></div>
+                    <div class="decoration-circle circle-two"></div>
+                    <div class="decoration-center">✦</div>
+                </div>
+
+            </section>
+
+
+            <!-- STATISTICS -->
+            <section class="statistics-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="section-eyebrow">OVERVIEW</span>
+                        <h2>Interview Statistics</h2>
+                    </div>
+                </div>
+
+
+                <div class="dashboard-cards">
+
+                    <!-- TOTAL -->
+                    <div class="dash-card stat-total">
+
+                        <div class="stat-top">
+                            <div class="stat-icon">▤</div>
+                            <span class="stat-label">TOTAL INTERVIEWS</span>
+                        </div>
+
+                        <h2 id="totalCount">0</h2>
+
+                        <p>All interview sessions</p>
+
+                    </div>
+
+
+                    <!-- UPCOMING -->
+                    <div class="dash-card stat-upcoming">
+
+                        <div class="stat-top">
+                            <div class="stat-icon">◷</div>
+                            <span class="stat-label">UPCOMING INTERVIEWS</span>
+                        </div>
+
+                        <h2 id="upcomingCount">0</h2>
+
+                        <p>Scheduled sessions</p>
+
+                    </div>
+
+
+                    <!-- COMPLETED -->
+                    <div class="dash-card stat-completed">
+
+                        <div class="stat-top">
+                            <div class="stat-icon">✓</div>
+                            <span class="stat-label">COMPLETED INTERVIEWS</span>
+                        </div>
+
+                        <h2 id="completedCount">0</h2>
+
+                        <p>Finished sessions</p>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- QUICK ACTION -->
+            <section class="quick-action-section">
+
+                <div class="quick-action-content">
+
+                    <div class="quick-action-icon">＋</div>
+
+                    <div>
+                        <span class="section-eyebrow">QUICK ACTION</span>
+                        <h2>Create an Interview</h2>
+                        <p>
+                            Set up a new interview session and invite a candidate.
+                        </p>
+                    </div>
+
+                </div>
+
+                <a href="create-interview.html" class="quick-action-button">
+                    Create Interview →
+                </a>
+
+            </section>
+
+
+            <!-- INTERVIEW LIST -->
+            <section class="interview-list-section" id="interviewListSection">
+
+                <div class="interview-list-heading">
+
+                    <div>
+                        <span class="section-eyebrow">YOUR WORKSPACE</span>
+                        <h2>Recent Interviews</h2>
+                        <p>View your saved interview sessions.</p>
+                    </div>
+
+                    <a href="create-interview.html" class="small-create-button">
+                        + New Interview
+                    </a>
+
+                </div>
+
+
+                <div id="interviewList" class="interview-list-content">
+
+                    <div class="empty-interviews">
+                        <div class="empty-icon">▤</div>
+                        <h3>No interviews created yet</h3>
+                        <p>
+                            Your interview sessions will appear here
+                            after you create them.
+                        </p>
+
+                        <a href="create-interview.html">
+                            Create your first interview
+                        </a>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- FOOTER -->
+            <footer class="dashboard-footer">
+                <p>
+                    © <span id="dashboardYear"></span>
+                    InterviewAI | Explainable Multimodal AI Research Project
+                </p>
+            </footer>
+
+        </main>
+
+    </div>
+
+
+    <!-- EXISTING JAVASCRIPT -->
+    <script src="assets/js/script.js"></script>
+
+    <script>
+        document.getElementById("dashboardYear").textContent =
+            new Date().getFullYear();
+    </script>
+
+</body>
+</html>
