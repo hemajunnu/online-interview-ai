@@ -23,6 +23,7 @@ from faster_whisper import WhisperModel
 # ==========================================
 
 logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Interview AI Backend")
@@ -52,9 +53,11 @@ SUPPORTED_LANGUAGES = {
 
 
 def load_whisper_model():
+
     global whisper_model
 
     if whisper_model is None:
+
         logger.info("Loading Whisper Base model...")
 
         whisper_model = WhisperModel(
@@ -63,12 +66,15 @@ def load_whisper_model():
             compute_type="int8"
         )
 
-        logger.info("Whisper model loaded.")
+        logger.info("Whisper model loaded successfully.")
 
     return whisper_model
 
 
 def process_audio_file(file_path, language):
+
+    logger.info("Starting audio transcription...")
+
     model = load_whisper_model()
 
     selected_language = (
@@ -86,6 +92,7 @@ def process_audio_file(file_path, language):
     transcript_parts = []
 
     for segment in segments:
+
         text = segment.text.strip()
 
         if text:
@@ -94,16 +101,21 @@ def process_audio_file(file_path, language):
     transcript = " ".join(transcript_parts)
 
     logger.info(
-        "Transcription completed. Language: %s, Transcript length: %s",
+        "Transcription completed. Language: %s, Probability: %.4f, Transcript length: %d",
         info.language,
+        info.language_probability,
         len(transcript)
     )
+
+    if not transcript:
+        logger.warning(
+            "Transcription completed but no speech text was detected."
+        )
 
     return {
         "language": info.language,
         "language_probability": round(
-            info.language_probability,
-            4
+            info.language_probability, 4
         ),
         "transcript": transcript
     }
@@ -115,6 +127,7 @@ def process_audio_file(file_path, language):
 
 @app.get("/")
 async def home():
+
     return {
         "message": "Interview AI Backend is running"
     }
@@ -122,6 +135,7 @@ async def home():
 
 @app.get("/health")
 async def health():
+
     return {
         "status": "ok",
         "model": "base",
@@ -134,6 +148,7 @@ async def health():
 # ==========================================
 
 rooms = {}
+
 rooms_lock = asyncio.Lock()
 
 
@@ -142,6 +157,7 @@ async def websocket_endpoint(
     websocket: WebSocket,
     room_id: str
 ):
+
     requested_role = websocket.query_params.get("role")
 
     if requested_role not in (
@@ -149,6 +165,7 @@ async def websocket_endpoint(
         "interviewer",
         "candidate"
     ):
+
         await websocket.close(code=1008)
         return
 
@@ -166,32 +183,42 @@ async def websocket_endpoint(
         room = rooms[room_id]
 
         if requested_role:
+
             if requested_role in room:
+
                 await websocket.close(
                     code=1008,
                     reason="This role is already occupied"
                 )
+
                 return
 
             assigned_role = requested_role
 
         else:
+
             if "interviewer" not in room:
                 assigned_role = "interviewer"
+
             elif "candidate" not in room:
                 assigned_role = "candidate"
+
             else:
+
                 await websocket.close(
                     code=1008,
                     reason="Interview room is full"
                 )
+
                 return
 
         if len(room) >= 2:
+
             await websocket.close(
                 code=1008,
                 reason="Interview room is full"
             )
+
             return
 
         room[assigned_role] = websocket
@@ -242,21 +269,26 @@ async def websocket_endpoint(
             message = await websocket.receive_text()
 
             async with rooms_lock:
+
                 current_room = rooms.get(room_id, {})
+
                 recipient = current_room.get(other_role)
 
             if recipient is not None:
 
                 try:
+
                     await recipient.send_text(message)
 
                 except Exception as error:
+
                     logger.error(
                         "Message forwarding error: %s",
                         error
                     )
 
     except WebSocketDisconnect:
+
         logger.info(
             "%s disconnected from room %s",
             assigned_role,
@@ -264,7 +296,8 @@ async def websocket_endpoint(
         )
 
     except Exception as error:
-        logger.error(
+
+        logger.exception(
             "WebSocket error: %s",
             error
         )
@@ -276,22 +309,26 @@ async def websocket_endpoint(
             current_room = rooms.get(room_id, {})
 
             if current_room.get(assigned_role) is websocket:
+
                 del current_room[assigned_role]
 
             remaining_socket = current_room.get(other_role)
 
             if not current_room:
+
                 rooms.pop(room_id, None)
 
         if remaining_socket is not None:
 
             try:
+
                 await remaining_socket.send_json({
                     "type": "user_left",
                     "role": assigned_role
                 })
 
             except Exception:
+
                 pass
 
 
@@ -305,13 +342,22 @@ async def transcribe_audio(
     language: str = Form("auto")
 ):
 
+    logger.info(
+        "Transcription request received. Filename: %s, Content type: %s, Language: %s",
+        audio.filename,
+        audio.content_type,
+        language
+    )
+
     if language not in SUPPORTED_LANGUAGES:
+
         raise HTTPException(
             status_code=400,
             detail="Unsupported language"
         )
 
     if not audio.filename:
+
         raise HTTPException(
             status_code=400,
             detail="Audio file is missing"
@@ -323,7 +369,13 @@ async def transcribe_audio(
 
         audio_data = await audio.read()
 
+        logger.info(
+            "Received audio size: %d bytes",
+            len(audio_data)
+        )
+
         if not audio_data:
+
             raise HTTPException(
                 status_code=400,
                 detail="Uploaded audio is empty"
@@ -335,7 +387,12 @@ async def transcribe_audio(
         ) as temp_file:
 
             temp_file.write(audio_data)
+
             file_path = temp_file.name
+
+        logger.info(
+            "Audio saved. Waiting for transcription processing..."
+        )
 
         async with model_lock:
 
@@ -345,17 +402,24 @@ async def transcribe_audio(
                 language
             )
 
+        logger.info(
+            "Sending transcription response to frontend."
+        )
+
         return {
             "status": "success",
             **result
         }
 
     except HTTPException:
+
         raise
 
     except Exception as error:
 
-        logger.exception("Transcription failed")
+        logger.exception(
+            "Transcription failed"
+        )
 
         raise HTTPException(
             status_code=500,
@@ -365,4 +429,12 @@ async def transcribe_audio(
     finally:
 
         if file_path and os.path.exists(file_path):
-            os.remove(file_path)
+
+            try:
+                os.remove(file_path)
+
+            except OSError:
+
+                logger.warning(
+                    "Could not remove temporary audio file."
+                )
