@@ -5,8 +5,6 @@
 
     console.log("Automatic Multilingual Speech Transcription Loaded");
 
-    const startBtn = document.getElementById("startRecordingBtn");
-    const stopBtn = document.getElementById("stopRecordingBtn");
     const statusText = document.getElementById("recordingStatus");
     const transcriptText = document.getElementById("transcriptText");
 
@@ -18,62 +16,105 @@
         return;
     }
 
-    if (startBtn) startBtn.hidden = true;
-    if (stopBtn) stopBtn.hidden = true;
-
     const params = new URLSearchParams(window.location.search);
     const role = params.get("role") || "interviewer";
-    const otherRole = role === "interviewer" ? "candidate" : "interviewer";
+
+    // Candidate ki transcription display cheyyakudadhu.
+    if (role !== "interviewer") {
+        statusText.textContent =
+            "Live transcription is available to the interviewer only.";
+
+        transcriptText.textContent =
+            "Transcription is visible to the interviewer only.";
+
+        console.log("Candidate page: transcription disabled.");
+        return;
+    }
 
     const backendURL = "https://online-interview-ai.onrender.com";
+
     const LANGUAGE = "auto";
     const CHUNK_DURATION = 8000;
-    const TRANSCRIPTION_TIMEOUT = 300000;
 
     let isRunning = false;
-    let streams = {};
-    let recorders = {};
-    let timers = {};
-    let uploadQueues = {};
-    let processing = {};
+
+    const streams = {
+        interviewer: null,
+        candidate: null
+    };
+
+    const recorders = {
+        interviewer: null,
+        candidate: null
+    };
+
+    const timers = {
+        interviewer: null,
+        candidate: null
+    };
+
+    const uploadQueues = {
+        interviewer: [],
+        candidate: []
+    };
+
+    const processing = {
+        interviewer: false,
+        candidate: false
+    };
 
     function displayTranscript(speaker, text, language, probability) {
         if (!text || !text.trim()) return;
 
         if (
-            transcriptText.textContent.trim() === "Transcript will appear here." ||
-            transcriptText.textContent.trim() === "Waiting for interview audio..."
+            transcriptText.textContent.trim() ===
+                "Transcript will appear here." ||
+            transcriptText.textContent.trim() ===
+                "Waiting for interview audio..." ||
+            transcriptText.textContent.trim() ===
+                "Transcription is visible to the interviewer only."
         ) {
             transcriptText.textContent = "";
         }
 
         const line = document.createElement("p");
-        line.style.padding = "8px";
-        line.style.margin = "5px 0";
-        line.style.borderRadius = "6px";
-        line.style.background = "#f1f3f8";
+        line.style.padding = "10px";
+        line.style.margin = "7px 0";
+        line.style.borderRadius = "7px";
+        line.style.background =
+            speaker === "interviewer" ? "#e8f1ff" : "#eaf7ed";
 
         const speakerLabel = document.createElement("strong");
+
         speakerLabel.textContent =
-            speaker.charAt(0).toUpperCase() + speaker.slice(1) + ": ";
+            (speaker === "interviewer" ? "Interviewer: " : "Candidate: ");
 
         const transcript = document.createElement("span");
         transcript.textContent = text.trim();
 
         const languageLabel = document.createElement("small");
 
-        const confidence = typeof probability === "number"
-            ? `, ${(probability * 100).toFixed(1)}%`
-            : "";
+        const confidence =
+            typeof probability === "number"
+                ? ` | Confidence: ${(probability * 100).toFixed(1)}%`
+                : "";
 
-        languageLabel.textContent = ` (${language}${confidence})`;
-        languageLabel.style.color = "#777";
+        languageLabel.textContent =
+            ` (${language || "unknown"}${confidence})`;
+
+        languageLabel.style.color = "#666";
 
         line.appendChild(speakerLabel);
         line.appendChild(transcript);
         line.appendChild(languageLabel);
 
         transcriptText.appendChild(line);
+
+        // Latest transcript automatic ga visible avvali.
+        line.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest"
+        });
     }
 
     async function uploadChunk(blob, speaker) {
@@ -88,17 +129,21 @@
 
         const timeout = setTimeout(function () {
             controller.abort();
-        }, TRANSCRIPTION_TIMEOUT);
+        }, 120000);
 
         try {
-            statusText.textContent =
-                "Processing " + speaker + " audio... Please wait.";
+            console.log(
+                `${speaker} audio upload: ${blob.size} bytes`
+            );
 
-            const response = await fetch(`${backendURL}/transcribe`, {
-                method: "POST",
-                body: formData,
-                signal: controller.signal
-            });
+            const response = await fetch(
+                `${backendURL}/transcribe`,
+                {
+                    method: "POST",
+                    body: formData,
+                    signal: controller.signal
+                }
+            );
 
             const result = await response.json();
 
@@ -115,70 +160,71 @@
                     result.language || "unknown",
                     result.language_probability
                 );
+
+                console.log(
+                    `${speaker} transcript:`,
+                    result.transcript
+                );
+            } else {
+                console.log(
+                    `${speaker}: No speech detected in this audio chunk.`
+                );
             }
 
-            console.log(
-                speaker,
-                "transcription:",
-                result.transcript,
-                "language:",
-                result.language
+        } catch (error) {
+            console.error(
+                `${speaker} transcription error:`,
+                error
             );
 
             statusText.textContent =
-                "Automatic transcription active. Transcription received.";
-
-        } catch (error) {
-            console.error(speaker, "transcription error:", error);
-
-            if (error.name === "AbortError") {
-                statusText.textContent =
-                    "Transcription timeout: Backend took more than 5 minutes.";
-            } else {
-                statusText.textContent =
-                    "Transcription error: " + error.message;
-            }
+                "Transcription connection error: " + error.message;
 
         } finally {
             clearTimeout(timeout);
         }
     }
 
-    async function processQueue(key) {
-        if (processing[key]) return;
+    async function processQueue(speaker) {
+        if (processing[speaker]) return;
 
-        processing[key] = true;
+        processing[speaker] = true;
 
         try {
-            while (
-                uploadQueues[key] &&
-                uploadQueues[key].length > 0
-            ) {
-                const item = uploadQueues[key].shift();
+            while (uploadQueues[speaker].length > 0) {
+                const item = uploadQueues[speaker].shift();
 
-                await uploadChunk(item.blob, item.speaker);
+                await uploadChunk(item.blob, speaker);
             }
+        } catch (error) {
+            console.error(`${speaker} queue error:`, error);
         } finally {
-            processing[key] = false;
+            processing[speaker] = false;
 
-            if (
-                uploadQueues[key] &&
-                uploadQueues[key].length > 0
-            ) {
-                processQueue(key);
+            if (uploadQueues[speaker].length > 0) {
+                processQueue(speaker);
             }
         }
     }
 
-    function recordChunk(key) {
-        if (!isRunning || !streams[key]) return;
+    function recordChunk(speaker) {
+        if (!isRunning || !streams[speaker]) return;
 
-        const audioTracks = streams[key]
+        const existingRecorder = recorders[speaker];
+
+        if (
+            existingRecorder &&
+            existingRecorder.state !== "inactive"
+        ) {
+            return;
+        }
+
+        const audioTracks = streams[speaker]
             .getAudioTracks()
             .filter(track => track.readyState === "live");
 
         if (!audioTracks.length) {
-            console.warn("No active audio tracks:", key);
+            console.warn(`No active audio track: ${speaker}`);
             return;
         }
 
@@ -187,7 +233,9 @@
         const options = {};
 
         if (
-            MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            MediaRecorder.isTypeSupported(
+                "audio/webm;codecs=opus"
+            )
         ) {
             options.mimeType = "audio/webm;codecs=opus";
         }
@@ -197,52 +245,78 @@
         try {
             recorder = new MediaRecorder(audioStream, options);
         } catch (error) {
-            console.error("MediaRecorder error:", error);
-            statusText.textContent =
-                "Recording error: " + error.message;
+            console.error(`${speaker} MediaRecorder error:`, error);
             return;
         }
 
-        recorders[key] = recorder;
+        recorders[speaker] = recorder;
 
         recorder.ondataavailable = function (event) {
             if (event.data && event.data.size > 0) {
-                uploadQueues[key].push({
-                    blob: event.data,
-                    speaker: key
+                uploadQueues[speaker].push({
+                    blob: event.data
                 });
 
-                processQueue(key);
+                processQueue(speaker);
             }
         };
 
         recorder.onerror = function (event) {
-            console.error("Recording error:", event.error);
+            console.error(
+                `${speaker} recording error:`,
+                event.error
+            );
         };
 
         recorder.onstop = function () {
-            if (isRunning && streams[key]) {
-                recordChunk(key);
+            if (timers[speaker]) {
+                clearTimeout(timers[speaker]);
+                timers[speaker] = null;
+            }
+
+            if (recorders[speaker] === recorder) {
+                recorders[speaker] = null;
+            }
+
+            // Interview nadustunnappudu next chunk start cheyyali.
+            if (isRunning && streams[speaker]) {
+                recordChunk(speaker);
             }
         };
 
-        recorder.start();
+        try {
+            recorder.start();
 
-        timers[key] = setTimeout(function () {
-            if (recorder.state === "recording") {
-                recorder.stop();
-            }
-        }, CHUNK_DURATION);
+            console.log(
+                `Started ${speaker} audio recording.`
+            );
+
+            timers[speaker] = setTimeout(function () {
+                if (recorder.state === "recording") {
+                    recorder.stop();
+                }
+            }, CHUNK_DURATION);
+
+        } catch (error) {
+            console.error(
+                `${speaker} recorder start failed:`,
+                error
+            );
+
+            recorders[speaker] = null;
+        }
     }
 
     function startSpeaker(stream, speaker) {
         if (!stream || !isRunning) return;
 
-        const tracks = stream.getAudioTracks()
+        const audioTracks = stream
+            .getAudioTracks()
             .filter(track => track.readyState === "live");
 
-        if (!tracks.length) return;
+        if (!audioTracks.length) return;
 
+        // Same stream already recording ayithe malli start cheyyaku.
         if (
             streams[speaker] === stream &&
             recorders[speaker] &&
@@ -251,27 +325,22 @@
             return;
         }
 
-        if (
-            recorders[speaker] &&
-            recorders[speaker].state === "recording"
-        ) {
-            recorders[speaker].stop();
-        }
+        const oldRecorder = recorders[speaker];
 
         streams[speaker] = stream;
 
-        if (!uploadQueues[speaker]) {
-            uploadQueues[speaker] = [];
-        }
-
-        if (!processing[speaker]) {
-            processing[speaker] = false;
-        }
-
         console.log(
-            "Starting automatic audio capture:",
-            speaker
+            `Audio stream connected for: ${speaker}`
         );
+
+        // Old recorder unte stop chesi onstop lo new stream start avutundi.
+        if (
+            oldRecorder &&
+            oldRecorder.state === "recording"
+        ) {
+            oldRecorder.stop();
+            return;
+        }
 
         recordChunk(speaker);
     }
@@ -282,12 +351,12 @@
         const localStream = localVideo.srcObject;
         const remoteStream = remoteVideo.srcObject;
 
-        if (localStream) {
-            startSpeaker(localStream, role);
+        if (localStream instanceof MediaStream) {
+            startSpeaker(localStream, "interviewer");
         }
 
-        if (remoteStream) {
-            startSpeaker(remoteStream, otherRole);
+        if (remoteStream instanceof MediaStream) {
+            startSpeaker(remoteStream, "candidate");
         }
     }
 
@@ -296,20 +365,13 @@
 
         isRunning = true;
 
-        streams = {};
-        recorders = {};
-        timers = {};
-        uploadQueues = {};
-        processing = {};
-
-        uploadQueues[role] = [];
-        uploadQueues[otherRole] = [];
-
         statusText.textContent =
-            "Automatic transcription active. Waiting for participants...";
+            "Live transcription active. Listening to interviewer and candidate...";
 
         transcriptText.textContent =
             "Waiting for interview audio...";
+
+        console.log("Interviewer-only live transcription started.");
 
         checkStreams();
 
@@ -326,31 +388,29 @@
 
         clearInterval(window.__speechStreamTimer);
 
-        Object.values(timers).forEach(timer => {
-            clearTimeout(timer);
+        Object.keys(timers).forEach(function (speaker) {
+            if (timers[speaker]) {
+                clearTimeout(timers[speaker]);
+                timers[speaker] = null;
+            }
         });
 
-        Object.values(recorders).forEach(recorder => {
-            if (
-                recorder &&
-                recorder.state === "recording"
-            ) {
+        Object.keys(recorders).forEach(function (speaker) {
+            const recorder = recorders[speaker];
+
+            if (recorder && recorder.state === "recording") {
                 recorder.stop();
             }
         });
 
-        Object.keys(streams).forEach(key => {
-            streams[key] = null;
-        });
-
         statusText.textContent =
-            "Speech transcription stopped.";
+            "Live transcription stopped.";
 
-        console.log("Automatic transcription stopped.");
+        console.log("Live transcription stopped.");
     }
 
     statusText.textContent =
-        "Waiting for camera and microphone permission...";
+        "Waiting for camera and microphone...";
 
     const streamCheckTimer = setInterval(function () {
         if (localVideo.srcObject) {
